@@ -1,9 +1,10 @@
 ---
 - name: Reload systemd units
-  become: true
+  become: "{{ (restart_item.unit_item.scope | default(_default_unit_scope)) != 'user' }}"
   listen: Reload systemd units
   ansible.builtin.systemd:
     name: "{{ restart_item.dest | basename }}"
+    scope: "{{ restart_item.unit_item.scope | default(_default_unit_scope) }}"
     state: "{{ restart_item.unit_item.state | default(omit) }}"
     daemon_reload: true
   when:
@@ -16,16 +17,23 @@
     label: "{{ restart_item.unit_item.name }}.{{ restart_item.unit_item.type | default(_default_unit_type) }}"
 
 - name: Reload systemd daemon
-  become: true
+  become: "{{ (restart_item.unit_item.scope | default(_default_unit_scope)) != 'user' }}"
   listen: Reload systemd daemon
   ansible.builtin.systemd:
+    scope: "{{ restart_item.unit_item.scope | default(_default_unit_scope) }}"
     daemon_reload: true
+  when: restart_item.changed
+  loop: "{{ render_dropins.results | default([]) }}"
+  loop_control:
+    loop_var: restart_item
+    label: "{{ restart_item.unit_item.name }}.{{ restart_item.unit_item.type | default(_default_unit_type) }}"
 
 - name: Uninstall systemd units
-  become: true
+  become: "{{ (unit_item.scope | default(_default_unit_scope)) != 'user' }}"
   listen: Uninstall units
   ansible.builtin.systemd:
     name: "{{ unit_item.name }}.{{ unit_item.type | default(_default_unit_type) }}"
+    scope: "{{ unit_item.scope | default(_default_unit_scope) }}"
     state: stopped
     enabled: "no"
   loop: "{{ unit_config }}"
@@ -34,10 +42,12 @@
     label: "{{ unit_item.name }}.{{ unit_item.type | default(_default_unit_type) }}"
 
 - name: Remove managed systemd unit files
-  become: true
+  become: "{{ (unit_item.scope | default(_default_unit_scope)) != 'user' }}"
   listen: Uninstall units
   vars:
-    unit_dest: "{{ unit_item.path | default(_default_unit_path) }}/{{ unit_item.name }}.{{ unit_item.type | default(_default_unit_type) }}"
+    unit_scope: "{{ unit_item.scope | default(_default_unit_scope) }}"
+    unit_path_default: "{{ _default_user_unit_path if unit_scope == 'user' else _default_unit_path }}"
+    unit_dest: "{{ unit_item.path | default(unit_path_default) }}/{{ unit_item.name }}.{{ unit_item.type | default(_default_unit_type) }}"
   ansible.builtin.file:
     path: "{{ unit_dest }}"
     state: absent
