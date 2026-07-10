@@ -2,3 +2,6 @@
 unit_config: []
 
 perform_uninstall: false
+
+user_name: root
+user_group: root

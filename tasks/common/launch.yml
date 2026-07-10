@@ -3,7 +3,7 @@
   ansible.builtin.meta: flush_handlers
 
 - name: Activate configured Systemd units
-  become: true
+  become: "{{ (unit_item.scope | default(_default_unit_scope)) != 'user' }}"
   when:
     - unit_item.type | default(_default_unit_type) != 'conf'
     - unit_item.name is not search("^[^@]+@$")
@@ -11,6 +11,7 @@
     unit_item_manage_state: "{{ unit_item.manage_state | default(true) | bool }}"
   ansible.builtin.systemd:
     name: "{{ unit_item.name }}.{{ unit_item.type | default(_default_unit_type) }}"
+    scope: "{{ unit_item.scope | default(_default_unit_scope) }}"
     state: "{{ unit_item.state | default(_default_unit_state) if unit_item_manage_state else omit }}"
     enabled: "{{ unit_item.enabled | default(_default_unit_enabled) }}"
   loop: "{{ unit_config }}"

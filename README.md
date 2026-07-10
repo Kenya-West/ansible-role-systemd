@@ -85,6 +85,29 @@ Variables are available and organized according to the following software & mach
         WantedBy: multi-user.target
 ```
 
+`[unit_config: <config-list-entry>:] scope: <string>` (**default**: `system`)
+- whether the unit is managed system-wide (`system`) or entirely within the current user's own session (`user`), i.e. the equivalent of `systemctl --user`.
+
+  Setting `scope: user` renders the unit under the invoking user's own unit search path (`$XDG_CONFIG_HOME/systemd/user`, or `~/.config/systemd/user` if unset — see the *user mode* table above) instead of `/etc/systemd/system`, skips privilege escalation (`become`) entirely for that unit's file, directory, and `systemd` module tasks, and passes `scope: user` through to `ansible.builtin.systemd`. This makes it possible to declare units that require no `sudo`/root access at all, as long as the play's connecting user is the one meant to own the unit.
+
+  A `path:` set explicitly on the unit config entry always takes precedence over the scope-based default, for either scope.
+
+  Note that `systemctl --user` requires a running user D-Bus/systemd session (normally present after an interactive login or lingering enabled via `loginctl enable-linger`); Ansible-driven SSH sessions don't always provide one, so `enabled`/`state` management of `scope: user` units may need `XDG_RUNTIME_DIR` set or lingering enabled for the target user. See the [systemd module docs](https://docs.ansible.com/ansible/latest/collections/ansible/builtin/systemd_module.html#parameter-scope) for details.
+
+#### Example
+
+ ```yaml
+  unit_config:
+    - name: my-user-agent
+      scope: user
+      Unit:
+        Description: Runs entirely in my own user session, no sudo required
+      Service:
+        ExecStart: /home/myuser/bin/my-agent
+      Install:
+        WantedBy: default.target
+```
+
 `[unit_config: <config-list-entry>:] type: <string>` (**default**: `service`)
 - type of systemd unit to configure. There are currently 11 different unit types, ranging from daemons and the processes they consist of to path modification triggers. Consult [systemd(1)](http://man7.org/linux/man-pages/man1/systemd.1.html) for the full list of available units.
 
